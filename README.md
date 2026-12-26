@@ -2,6 +2,8 @@
 
 A mod for [CrazyBirdMod](https://github.com/Archive1s/CrazyBirdMod). Press **Delete** in the game and you get over 1,000 cheats and debug tools.
 
+**This mod is only for Angry Birds Star Wars II.** The loader is meant for all Angry Birds games on PC, but this menu won't work in the others.
+
 ![The cheat menu in the game](pictures/birds.png)
 
 > [!NOTE]
