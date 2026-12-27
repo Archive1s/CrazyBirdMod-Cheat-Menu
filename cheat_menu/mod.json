@@ -1,6 +1,10 @@
 {
   "name": "Cheat menu",
   "author": "CrazyBirdMod",
-  "version": "1.0",
-  "about": "Press Delete in the game. Over a thousand cheats and debug tools for birds, enemies, blocks, gravity, time, the camera and more. Type to search, right click to make a favourite, middle click to put one on a key."
+  "version": "1.1",
+  "about": "Works with Angry Birds Star Wars II and Angry Birds Seasons.\nPress Delete in the game.\n\nAbout 2,200 cheats and debug tools in Star Wars II and 1,600 in Seasons, for birds, enemies, blocks, the world, time, the camera and the level: every bird and every enemy one by one, 34 powers for all birds, ready-made worlds, disasters, chaos mode, over 50 mouse tools, back in time, a free camera, filters, an auto player, an object editor and the game's own numbers.\n\nArrow keys or mouse: choose and change. Enter: on, off, run. Type to search. Middle click or F2: put a cheat on any key. Right click or F4: favourites. The page Switched on shows what is on and brings everything back to normal.",
+  "games": [
+    "sw2",
+    "seasons"
+  ]
 }

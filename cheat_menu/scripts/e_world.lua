@@ -1,5 +1,5 @@
 -- Cheat menu, part 5: gravity, walls, weather, disasters, chaos mode and ready-made worlds.
-local Cheat, F = Cheat, CBM.features
+local Cheat, CBM, U, F = Cheat, Cheat.CBM, Cheat.U, CBM.features
 local alive, push, spawn, random, num, on = CBM.alive, CBM.push, CBM.spawn, CBM.random, CBM.num, CBM.enabled
 local cos, sin, pi, sqrt = math.cos, math.sin, math.pi, math.sqrt
 local p = Cheat.world
@@ -18,13 +18,13 @@ p:head("Chaos")
 p:tools("Chaos")
 p:head("Walls around the picture")
 local function wall(id, name, about, fn) p:toggle("wall_" .. id, name, about, { frame = function() local x1, y1, x2, y2 = CBM.screenBox(); CBM.loose(function(o) fn(o, x1, y1, x2, y2) end); if alive(flyingBird) and flyingBird.x then fn(flyingBird, x1, y1, x2, y2) end end }) end
-wall("right", "Right wall", "Things bounce back at the right edge", function(o, x1, y1, x2) if o.x > x2 - 0.2 and (o.xVel or 0) > 0 then CBM.setVelocity(o, -o.xVel, o.yVel or 0) end end)
-wall("left", "Left wall", "Things bounce back at the left edge", function(o, x1) if o.x < x1 + 0.2 and (o.xVel or 0) < 0 then CBM.setVelocity(o, -o.xVel, o.yVel or 0) end end)
-wall("top", "Ceiling", "Things bounce back at the top", function(o, x1, y1) if o.y < y1 + 0.2 and (o.yVel or 0) < 0 then CBM.setVelocity(o, o.xVel or 0, -o.yVel) end end)
-wall("floor", "Bouncy floor", "The ground is a trampoline", function(o) if o.y > -0.3 and (o.yVel or 0) > 0.4 then CBM.setVelocity(o, o.xVel or 0, -o.yVel * 0.95) end end)
+wall("right", "Right wall", "Things bounce back at the right edge", function(o, x1, y1, x2) if o.x > x2 - 0.2 * U and (o.xVel or 0) > 0 then CBM.setVelocity(o, -Cheat.vx(o), Cheat.vy(o)) end end)
+wall("left", "Left wall", "Things bounce back at the left edge", function(o, x1) if o.x < x1 + 0.2 * U and (o.xVel or 0) < 0 then CBM.setVelocity(o, -Cheat.vx(o), Cheat.vy(o)) end end)
+wall("top", "Ceiling", "Things bounce back at the top", function(o, x1, y1) if o.y < y1 + 0.2 * U and (o.yVel or 0) < 0 then CBM.setVelocity(o, Cheat.vx(o), -Cheat.vy(o)) end end)
+wall("floor", "Bouncy floor", "The ground is a trampoline", function(o) if o.y > -0.3 * U and Cheat.vy(o) > 0.4 then CBM.setVelocity(o, Cheat.vx(o), -Cheat.vy(o) * 0.95) end end)
 
 ---------------------------------------------------------------- gravity
-local G = 1.7
+local G = CBM.normalGravity or 1.7
 local function bend(id, name, about, fn)
   grav:toggle("grav_" .. id, name, about, function(v) CBM.bendGravity("grav_" .. id, v and fn or nil) end)
 end
@@ -36,7 +36,7 @@ bend("down", "Three times as strong", "", function() return 0, 3 * G end)
 bend("zero", "None at all", "Weightless", function() return 0, 0 end)
 bend("mouse", "Towards the mouse", "Everything falls where you point", function() local x, y = CBM.cursorWorld(); local mx, my = Cheat.middle(); local dx, dy = Cheat.dir(mx, my, x, y); return dx * G, dy * G end)
 bend("spin", "Spinning", "The direction turns all the time", function() local t = CBM.state.t * 0.9; return cos(t) * G, sin(t) * G end)
-bend("swing", "Ship at sea", "Left and right, left and right", function() return sin(CBM.state.t * 1.3) * 1.3, G end)
+bend("swing", "Ship at sea", "Left and right, left and right", function() return sin(CBM.state.t * 1.3) * 0.76 * G, G end)
 bend("pulse", "Heartbeat", "Strong, weak, strong, weak", function() return 0, G * (0.1 + 1.8 * math.abs(sin(CBM.state.t * 1.7))) end)
 bend("flips", "Up and down", "Changes every three seconds", function() return 0, math.floor(CBM.state.t / 3) % 2 == 0 and G or -G end)
 bend("dice", "Any direction", "A new one every two seconds", function(dt) if not Cheat.dice or CBM.every("dice", 2, dt) then local a = random(0, 2 * pi); Cheat.dice = { cos(a) * G, sin(a) * G } end return Cheat.dice[1], Cheat.dice[2] end)
@@ -46,27 +46,27 @@ bend("keys", "With the arrow keys", "Hold an arrow key to change where down is",
 end)
 
 ---------------------------------------------------------------- disasters
-local function where() local e = Cheat.anyEnemy(); if e then return e.x + random(-1.6, 1.6), e.y end local x1, _, x2 = CBM.screenBox(); return random(x1 + 2, x2), -1 end
-local function sky() local _, y1 = CBM.screenBox(); return y1 - 0.4 end
+local function where() local e = Cheat.anyEnemy(); if e then return e.x + random(-1.6, 1.6) * U, e.y end local x1, _, x2 = CBM.screenBox(); return random(x1 + 2 * U, x2), -U end
+local function sky() local _, y1 = CBM.screenBox(); return y1 - 0.4 * U end
 local function disaster(id, name, about, seconds, fn) dis:toggle("dis_" .. id, name, about, { frame = function(dt) if CBM.every("dis_" .. id, seconds / num("dis_speed", 1), dt) then local x, y = where(); fn(x, y, dt) end end }) end
 local function one(o) local l = {}; CBM.loose(function(q) l[#l + 1] = q end); return #l > 0 and CBM.pick(l) or nil end
 dis:slider("dis_speed", "How often", "For all of these", 0.25, 8, 0.25, 1)
 dis:slider("dis_power", "How strong", "For all of these", 0.25, 4, 0.25, 1)
 local function K() return num("dis_power", 1) end
 dis:head("From the sky")
-disaster("meteor", "Meteor shower", "Burning rocks that explode", 0.7, function(x) local o = spawn("BLOCK_ROCK_ROUND_4X4_1", x - 1.5, sky(), { vx = 1.8, vy = 4.3, life = 8 }); if o then CBM.task(4, function(dt, t) if not alive(o) then return false end if CBM.every("m" .. o.name, 0.05, dt) then CBM.particles("tatooineFire", o.x, o.y, 1) end if t > 0.3 and Cheat.speed(o) < 2 then return false end end, function() if alive(o) then CBM.explode(o.x, o.y, 0.9 * K(), 1.1); destroyObject(o.name, true, true) end end) end end)
-disaster("lightning", "Thunderstorm", "Lightning strikes again and again", 1.2, function(x, y) CBM.zap(x, sky(), x, y); CBM.zap(x + 0.1, sky(), x, y); CBM.near(x, y, 0.8, function(o) CBM.hurt(o, 45 * K()); push(o, 0, -1) end); CBM.paint(0.15, function(q) CBM.rect(1, 1, 1, 0.35 * (1 - q), 0, 0, screenWidth, screenHeight) end) end)
-disaster("laser", "Laser from the sky", "Somebody up there is aiming", 1.5, function(x) local top = sky(); CBM.beam(x, top, 0, 1, -top, 60 * K(), 0.12) end)
-disaster("bombs", "Air raid", "A row of bombs from left to right", 5, function() local x1, _, x2 = CBM.screenBox(); local from = levelStartPosition.x + 2.5; for i = 0, 11 do CBM.after(i * 0.12, function() spawn("BLOCK_TNT_3X3", from + (x2 - from) * i / 11, sky(), { vy = 2.5, vx = 0.8 }) end) end end)
+disaster("meteor", "Meteor shower", "Burning rocks that explode", 0.7, function(x) local o = spawn(Cheat.ROCK, x - 1.5 * U, sky(), { vx = 1.8, vy = 4.3, life = 8 }); if o then CBM.task(4, function(dt, t) if not alive(o) then return false end if CBM.every("m" .. o.name, 0.05, dt) then CBM.particles("tatooineFire", o.x, o.y, 1) end if t > 0.3 and Cheat.speed(o) < 2 then return false end end, function() if alive(o) then CBM.explode(o.x, o.y, 0.9 * K(), 1.1); destroyObject(o.name, true, true) end end) end end)
+disaster("lightning", "Thunderstorm", "Lightning strikes again and again", 1.2, function(x, y) CBM.zap(x, sky(), x, y); CBM.zap(x + 0.1 * U, sky(), x, y); CBM.near(x, y, 0.8, function(o) CBM.hurt(o, 45 * K()); push(o, 0, -1) end); CBM.paint(0.15, function(q) CBM.rect(1, 1, 1, 0.35 * (1 - q), 0, 0, screenWidth, screenHeight) end) end)
+disaster("laser", "Laser from the sky", "Somebody up there is aiming", 1.5, function(x) local top = sky(); CBM.beam(x, top, 0, 1, -top / U, 60 * K(), 0.12) end)
+disaster("bombs", "Air raid", "A row of bombs from left to right", 5, function() local x1, _, x2 = CBM.screenBox(); local from = levelStartPosition.x + 2.5 * U; for i = 0, 11 do CBM.after(i * 0.12, function() spawn(Cheat.TNT, from + (x2 - from) * i / 11, sky(), { vy = 2.5, vx = 0.8 }) end) end end)
 disaster("saucers", "Falling furniture", "Whatever is lying around up there", 0.8, function(x) spawn(CBM.pick(Cheat.things)[1], x, sky(), { angle = random(0, 6), life = 25 }) end)
-disaster("drop", "Invasion", "Three enemies land", 6, function(x) for i = -1, 1 do spawn("LEVELGOAL_PIG_BATTLEDROID", x + i * 0.5, sky()) end end)
+disaster("drop", "Invasion", "Three enemies land", 6, function(x) for i = -1, 1 do spawn(Cheat.PIG, x + i * 0.5 * U, sky()) end end)
 dis:head("On the ground")
 disaster("blasts", "Mine field", "Explosions out of nowhere", 0.9, function(x, y) CBM.explode(x, y, 0.8 * K(), 1.1) end)
-disaster("volcano", "Volcano", "Rocks shoot up between the enemies", 0.25, function() local x = Cheat.middle(); local o = spawn("BLOCK_ROCK_ROUND_2X2_1", x + random(-0.2, 0.2), -0.3, { vx = random(-1.6, 1.6), vy = -random(3.4, 4.7), life = 6 }); CBM.particles("tatooineFire", x, -0.2, 2) end)
-disaster("holes", "Black holes", "They open for a moment", 3, function(x, y) CBM.blackHole(x, y - 0.5, 0.8 * K(), 1.8, 1.4) end)
+disaster("volcano", "Volcano", "Rocks shoot up between the enemies", 0.25, function() local x = Cheat.middle(); local o = spawn(Cheat.PEBBLE, x + random(-0.2, 0.2) * U, -0.3 * U, { vx = random(-1.6, 1.6), vy = -random(3.4, 4.7), life = 6 }); CBM.particles("tatooineFire", x, -0.2 * U, 2) end)
+disaster("holes", "Black holes", "They open for a moment", 3, function(x, y) CBM.blackHole(x, y - 0.5 * U, 0.8 * K(), 1.8, 1.4) end)
 disaster("wave", "Tidal wave", "A wall of force rolls through the level", 6, function()
   local x1, _, x2 = CBM.screenBox(); local x = x1
-  CBM.task(2.2, function(dt) x = x + (x2 - x1) / 2.2 * dt; CBM.loose(function(o) if math.abs(o.x - x) < 0.5 then push(o, 14 * K() * dt, -9 * K() * dt) end end) end)
+  CBM.task(2.2, function(dt) x = x + (x2 - x1) / 2.2 * dt; CBM.loose(function(o) if math.abs(o.x - x) < 0.5 * U then push(o, 14 * K() * dt, -9 * K() * dt) end end) end)
   CBM.paint(2.2, function(q) local sx = q * screenWidth; for i = 0, 5 do CBM.rect(0.35, 0.65, 1, 0.12, sx - i * 14, screenHeight * (0.35 + i * 0.03), 60, screenHeight) end end)
 end)
 disaster("gusts", "Gusts of wind", "Everything is blown aside", 2.5, function() local way = math.random() < 0.7 and 1 or -1; CBM.task(0.7, function(dt) CBM.loose(function(o) push(o, way * 5 * K() * dt, -1.2 * dt) end) end); for i = 1, 8 do local x1, y1, x2, y2 = CBM.screenBox(); CBM.particles("leafExplosion_1", random(x1, x2), random(y1, 0), 2) end end)
@@ -80,7 +80,7 @@ disaster("time", "Time quake", "Time runs fast, slow, fast", 1.5, function() CBM
 
 ---------------------------------------------------------------- rain
 rain:toggle("rain", "Let it rain", "The things chosen below fall from the sky")
-rain:choice("rain_what", "What falls", "", Cheat.withThings({ "BLOCK_LIGHT_ROUND_4X4_1", "Hail" }))
+rain:choice("rain_what", "What falls", "", Cheat.withThings({ Cheat.BALL, "Hail" }))
 rain:slider("rain_rate", "Per second", "", 0.5, 20, 0.5, 4)
 rain:slider("rain_life", "Seconds they stay", "", 2, 60, 1, 8)
 rain:slider("rain_size", "Size", "", 0.4, 3, 0.1, 1)
@@ -89,10 +89,10 @@ rain:choice("rain_where", "Where", "", { { "all", "Everywhere" }, { "enemies", "
 CBM.on("update", function(dt)
   if not on("rain") or not CBM.inLevel() or not CBM.every("rain", 1 / num("rain_rate", 4), dt) then return end
   local x1, y1, x2 = CBM.screenBox()
-  local x, w = random(x1 + 1, x2), F.rain_where
-  if w == "enemies" then local e = Cheat.anyEnemy(); if e then x = e.x + random(-0.3, 0.3) end
-  elseif w == "mouse" then x = CBM.cursorWorld() + random(-0.3, 0.3) elseif w == "sling" then x = levelStartPosition.x + random(-0.8, 0.8) end
-  local o = spawn(F.rain_what or "BLOCK_LIGHT_ROUND_4X4_1", x, y1 - 0.3, { vy = num("rain_speed", 1), life = num("rain_life", 8) })
+  local x, w = random(x1 + 1 * U, x2), F.rain_where
+  if w == "enemies" then local e = Cheat.anyEnemy(); if e then x = e.x + random(-0.3, 0.3) * U end
+  elseif w == "mouse" then x = CBM.cursorWorld() + random(-0.3, 0.3) * U elseif w == "sling" then x = levelStartPosition.x + random(-0.8, 0.8) * U end
+  local o = spawn(F.rain_what or Cheat.BALL, x, y1 - 0.3 * U, { vy = num("rain_speed", 1), life = num("rain_life", 8) })
   if o and num("rain_size", 1) ~= 1 then CBM.resize(o, num("rain_size", 1)) end
 end)
 rain:head("Only for the eyes")
@@ -108,7 +108,7 @@ end)
 local function apply(set, yes)
   for id, v in pairs(set) do
     local r = CBM.rows[id]
-    if r then CBM.setRow(r, yes and v or r.default) else CBM.error("cheat menu", "there is no cheat called " .. id) end
+    if r then CBM.setRow(r, yes and v or r.default) elseif Cheat.starWars then CBM.error("cheat menu", "there is no cheat called " .. id) end
   end
 end
 Cheat.apply = apply
@@ -150,7 +150,7 @@ world("fast", "Fast forward", "Everything in a hurry", { game_speed = 2.2 })
 world("pinball", "Pinball", "Birds bounce between four walls", { bird_bounce = 1, wall_left = true, wall_right = true, wall_top = true, wall_floor = true, hit_bounce = true, hit_when = "every" })
 world("billiards", "Billiards", "No gravity, four walls", { gravity = 0, wall_left = true, wall_right = true, wall_top = true, wall_floor = true, world_bounce = 0.9, bird_bounce = 0.9, enemy_bounce = 0.9 })
 world("matrix", "Digital world", "Green, and slow when it matters", { impact_slowmo = true, tint_green = 1, tint_strength = 0.18, hitboxes = true })
-world("bombers", "Bomber squadron", "Birds drop TNT on their way", { fly_drop = "BLOCK_TNT_3X3", infinite_birds = true })
+world("bombers", "Bomber squadron", "Birds drop TNT on their way", { fly_drop = Cheat.TNT, infinite_birds = true })
 world("mech", "Laser war", "Everybody shoots lasers", { fly_eyes = true, eb_shooter = true })
 worlds:head("Silly ones")
 world("disco", "Disco", "Everybody dances", { disco = true, mood_dance = true, blk_dance = true })
@@ -162,7 +162,7 @@ world("party", "New year's eve", "Fireworks for every hit", { hit_party = true, 
 world("earthquake", "Earthquake zone", "Hold on tight", { earthquake = true, shake_amount = 3, dis_wave = true })
 world("drunk", "Drunk", "Nothing goes where it should", { fly_wobble = true, aim_shaky = 12, blk_shiver = true, grav_swing = true })
 world("magnet", "Magnet storm", "Everything sticks to your bird", { bird_magnet = true, blk_hunt = true })
-world("sky", "It rains pigs", "", { rain = true, rain_what = "LEVELGOAL_PIG_BATTLEDROID", rain_rate = 1 })
+world("sky", "It rains pigs", "", { rain = true, rain_what = Cheat.PIG, rain_rate = 1 })
 
 ---------------------------------------------------------------- chaos: something new every few seconds
 local pool = { "fly_zigzag", "fly_cork", "fly_loop", "fly_mouse", "fly_growing", "fly_copies", "fly_eyes", "fly_frost", "fly_saw", "fly_straight", "fly_rocket", "hit_nuke", "hit_chain", "hit_meteor", "hit_hole", "hit_pierce", "hit_split", "hit_jump", "hit_totnt", "hit_toenemy", "hit_grow",

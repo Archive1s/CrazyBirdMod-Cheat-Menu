@@ -1,5 +1,5 @@
 -- Cheat menu, part 3: enemies.
-local Cheat, F = Cheat, CBM.features
+local Cheat, CBM, U, F = Cheat, Cheat.CBM, Cheat.U, CBM.features
 local alive, push, spawn, random, num, on = CBM.alive, CBM.push, CBM.spawn, CBM.random, CBM.num, CBM.enabled
 local cos, sin, pi, sqrt = math.cos, math.sin, math.pi, math.sqrt
 local p = Cheat.enemies
@@ -38,15 +38,15 @@ local function mood(id, name, about, fn, off) return moods:toggle("mood_" .. id,
 moods:head("Can't be beaten")
 mood("god", "God mode", "Nothing can hurt them", function(o) if not o.cheatDefence then o.cheatDefence = { o.defence }; o.defence = 1e9 end end, function(o) if o.cheatDefence then o.defence = o.cheatDefence[1] or 0; o.cheatDefence = nil end end)
 mood("heal", "Heal quickly", "Ten seconds and they are as good as new", function(o, dt) if type(o.strength) == "number" then o.strength = math.min(Cheat.full(o), o.strength + Cheat.full(o) * 0.1 * dt) end end)
-mood("poison", "Poisoned", "They lose health all the time", function(o, dt) if CBM.every("poison" .. o.name, 0.5, dt) then CBM.particles("bubblePopBuff", o.x, o.y - 0.2, 1); CBM.hurt(o, Cheat.full(o) * 0.05) end end)
+mood("poison", "Poisoned", "They lose health all the time", function(o, dt) if CBM.every("poison" .. o.name, 0.5, dt) then CBM.particles("bubblePopBuff", o.x, o.y - 0.2 * U, 1); CBM.hurt(o, Cheat.full(o) * 0.05) end end)
 moods:head("How they move")
 mood("frozen", "Nailed in place", "They can't move at all", function(o) if not o.cbmHeld then CBM.hold(o, true) end end, function(o) CBM.hold(o, false) end)
 mood("panic", "Panic", "They run away from your bird", function(o, dt)
   local b = alive(flyingBird) and flyingBird; local way = b and b.x and b.x > o.x and -1 or 1
-  if math.abs(o.xVel or 0) < 2 then push(o, way * 9 * dt, 0) end
+  if math.abs(Cheat.vx(o)) < 2 then push(o, way * 9 * dt, 0) end
   if CBM.every("panic" .. o.name, 0.7, dt) then push(o, 0, -1) end
 end)
-mood("zombie", "Zombies", "They walk towards the slingshot", function(o, dt) if (o.xVel or 0) > -0.7 then push(o, -7 * dt, 0) end if CBM.every("zombie" .. o.name, 1.1, dt) then push(o, -0.2, -0.9) end end)
+mood("zombie", "Zombies", "They walk towards the slingshot", function(o, dt) if Cheat.vx(o) > -0.7 then push(o, -7 * dt, 0) end if CBM.every("zombie" .. o.name, 1.1, dt) then push(o, -0.2, -0.9) end end)
 mood("dance", "Dance", "All of them, to the same beat", function(o) local t = CBM.state.t * 4.4; local beat = math.floor(t); if o.cheatBeat ~= beat then o.cheatBeat = beat; push(o, beat % 2 == 0 and 0.45 or -0.45, -0.95); pcall(setAngularVelocity, o.name, beat % 2 == 0 and 7 or -7) end end)
 mood("balloon", "Float away", "Like balloons", function(o, dt) push(o, sin(CBM.state.t * 2 + o.x * 5) * 0.8 * dt, -(CBM.gravity() + 0.25) * dt) end)
 mood("spin", "Spin", "Round and round", function(o) pcall(setSleeping, o.name, false); pcall(setAngularVelocity, o.name, 14) end)
@@ -57,7 +57,7 @@ mood("huddle", "Huddle together", "They pull each other in", function(o, dt) loc
 mood("apart", "Can't stand each other", "They push each other away", function(o, dt) for _, q in ipairs(CBM.enemiesAlive()) do if q ~= o then local dx, dy, d = Cheat.dir(q.x, q.y, o.x, o.y); if d < 0.9 and d > 0 then push(o, dx * 14 * dt, dy * 14 * dt) end end end end)
 mood("ring", "Fly in a circle", "Around the place where they were", function(o, dt)
   o.cheatRing = o.cheatRing or { o.x, o.y, random(0, 6) }; local r = o.cheatRing; r[3] = r[3] + 2.4 * dt
-  CBM.setVelocity(o, (r[1] + cos(r[3]) * 0.7 - o.x) * 6, (r[2] - 0.7 + sin(r[3]) * 0.7 - o.y) * 6)
+  CBM.setVelocity(o, ((r[1] - o.x) / U + cos(r[3]) * 0.7) * 6, ((r[2] - o.y) / U - 0.7 + sin(r[3]) * 0.7) * 6)
 end, function(o) o.cheatRing = nil end)
 mood("jumpy", "Jump when you shoot", "Every shot scares them", function(o) if o.cheatShots ~= CBM.state.launches then if o.cheatShots then push(o, random(-0.8, 0.8), -2.8) end o.cheatShots = CBM.state.launches end end)
 moods:toggle("mood_swap", "Change places", "Every four seconds", { frame = function(dt)
@@ -75,8 +75,8 @@ mood("breathe", "Jelly", "They wobble", function(o) local k = sin(CBM.state.t * 
 mood("invisible", "Invisible", "You have to guess", function(o) pcall(setVisible, o.name, false) end, function(o) pcall(setVisible, o.name, true) end)
 mood("burn", "On fire", "Fire all around them", function(o, dt) if CBM.every("burn" .. o.name, 0.12, dt) then CBM.particles("tatooineFire", o.x, o.y, 1) end end)
 moods:head("What they do to you")
-mood("bombs", "Drop bombs", "TNT falls out every few seconds", function(o, dt) if CBM.every("bombs" .. o.name, 5, dt) then spawn("BLOCK_TNT_3X3", o.x + random(-0.3, 0.3), o.y - 0.5) end end)
-mood("rocks", "Throw rocks at the slingshot", "Watch out", function(o, dt) if CBM.every("rocks" .. o.name, 3.5, dt) then local dx, dy = Cheat.dir(o.x, o.y, levelStartPosition.x, levelStartPosition.y); spawn("BLOCK_ROCK_ROUND_2X2_1", o.x - 0.3, o.y - 0.3, { vx = dx * 4, vy = dy * 4 - 1.5, life = 6 }) end end)
+mood("bombs", "Drop bombs", "TNT falls out every few seconds", function(o, dt) if CBM.every("bombs" .. o.name, 5, dt) then spawn(Cheat.TNT, o.x + random(-0.3, 0.3) * U, o.y - 0.5 * U) end end)
+mood("rocks", "Throw rocks at the slingshot", "Watch out", function(o, dt) if CBM.every("rocks" .. o.name, 3.5, dt) then local dx, dy = Cheat.dir(o.x, o.y, levelStartPosition.x, levelStartPosition.y); spawn(Cheat.PEBBLE, o.x - 0.3 * U, o.y - 0.3 * U, { vx = dx * 4, vy = dy * 4 - 1.5, life = 6 }) end end)
 
 ---------------------------------------------------------------- when one is defeated
 local function last(id, name, about, fn) gone:toggle("gone_" .. id, name, about, { gone = function(o) if o.x then fn(o, o.x, o.y) end end }) end
@@ -92,18 +92,18 @@ last("quake", "Earthquake", "Everything jumps", function() CBM.actions.shake() e
 last("weak", "The others get weaker", "They lose half their health", function() CBM.eachEnemy(function(e) if type(e.strength) == "number" then e.strength = e.strength / 2 end end) end)
 last("all", "All others fall as well", "One is enough", function() CBM.after(0.2, CBM.actions.win) end)
 gone:head("Leaves something behind")
-last("tnt", "TNT", "One crate", function(o, x, y) spawn("BLOCK_TNT_3X3", x, y - 0.1) end)
-last("rock", "A boulder", "It turns to stone", function(o, x, y) spawn("BLOCK_ROCK_ROUND_4X4_1", x, y) end)
+last("tnt", "TNT", "One crate", function(o, x, y) spawn(Cheat.TNT, x, y - 0.1 * U) end)
+last("rock", "A boulder", "It turns to stone", function(o, x, y) spawn(Cheat.ROCK, x, y) end)
 last("bird", "A bird", "One of yours, ready to shoot", function(o, x, y) local b = currentBirdName and objects.world[currentBirdName] or flyingBird; if b then CBM.addBird(b.definition) end CBM.particles("claimStars", x, y, 8) end)
 last("two", "Two small ones", "Until they are too small", function(o, x, y)
   local s = (o.cbmSize or 1) * 0.62; if s < 0.35 then return end
-  for i = -1, 1, 2 do local n = spawn(o.definition, x + i * 0.15, y - 0.1, { vx = i * 1.2, vy = -1.6 }); if n then CBM.resize(n, s) end end
+  for i = -1, 1, 2 do local n = spawn(o.definition, x + i * 0.15 * U, y - 0.1 * U, { vx = i * 1.2, vy = -1.6 }); if n then CBM.resize(n, s) end end
 end)
-last("back", "Comes back", "After three seconds, at the same place", function(o, x, y) local d = o.definition; CBM.after(3, function() CBM.particles("telepodEffect2", x, y, 8); spawn(d, x, y - 0.1) end) end)
-last("other", "Somebody else", "A different enemy takes over", function(o, x, y) spawn(CBM.pick({ "LEVELGOAL_PIG_BATTLEDROID", "LEVELGOAL_PIG_TUSKENRAIDER", "LEVELGOAL_PIG_ZAMWESELL", "LEVELGOAL_PIG_GUNRAY" }), x, y - 0.1) end)
+last("back", "Comes back", "After three seconds, at the same place", function(o, x, y) local d = o.definition; CBM.after(3, function() CBM.particles("telepodEffect2", x, y, 8); spawn(d, x, y - 0.1 * U) end) end)
+last("other", "Somebody else", "A different enemy takes over", function(o, x, y) spawn(CBM.pick(Cheat.PIGS), x, y - 0.1 * U) end)
 last("points", "10,000 extra points", "", function(o, x, y) addScore(10000, x, y); CBM.particles("coinBuff", x, y, 14) end)
-last("coins", "50 coins", "Real coins for the shop", function(o, x, y) SettingsWrapper:addAmount("credits", 50); CBM.particles("coinBuff", x, y, 14) end)
-last("party", "Fireworks", "", function(o, x, y) for i = 1, 6 do CBM.after(i * 0.12, function() CBM.particles(CBM.pick({ "claimStars", "coinBuff", "energySparkBuff", "crystalBlueBuff" }), x + random(-0.8, 0.8), y - random(0.2, 1.4), 12) end) end end)
+if Cheat.starWars then last("coins", "50 coins", "Real coins for the shop", function(o, x, y) SettingsWrapper:addAmount("credits", 50); CBM.particles("coinBuff", x, y, 14) end) end
+last("party", "Fireworks", "", function(o, x, y) for i = 1, 6 do CBM.after(i * 0.12, function() CBM.particles(CBM.pick({ "claimStars", "coinBuff", "energySparkBuff", "crystalBlueBuff" }), x + random(-0.8, 0.8) * U, y - random(0.2, 1.4) * U, 12) end) end end)
 
 ---------------------------------------------------------------- behaviours, with their settings
 local KEYS = { eb = CBM.enemyBehaviours, bb = CBM.blockBehaviours }
@@ -180,25 +180,25 @@ all("scatter", "In all directions", "", function(o) local a = random(0, 2 * pi);
 all("spin", "Spin them", "", function(o) pcall(setSleeping, o.name, false); pcall(setAngularVelocity, o.name, 40) end)
 all("stop", "Stop them", "", function(o) CBM.setVelocity(o, 0, 0); pcall(setAngularVelocity, o.name, 0) end)
 now:head("Move them")
-all("lift", "Lift them into the air", "Two metres up", function(o) setPosition(o.name, o.x, o.y - 2) end)
-act("stack", "Stack them", "One tower of enemies", function() local x, y = Cheat.middle(); local h = 0; for _, o in ipairs(sorted()) do local r = o.radius or 0.2; setPosition(o.name, x, -0.05 - h - r); CBM.setVelocity(o, 0, 0); h = h + 2 * r + 0.01 end end)
-act("line", "Line them up", "In front of the slingshot", function() for i, o in ipairs(sorted()) do setPosition(o.name, levelStartPosition.x + 1.6 + i * 0.5, -0.4); CBM.setVelocity(o, 0, 0) end end)
-act("mouse", "Bring them here", "To the mouse when you use a key", function() local x, y = Cheat.spot(); for i, o in ipairs(sorted()) do setPosition(o.name, x + ((i - 1) % 4 - 1.5) * 0.4, y - math.floor((i - 1) / 4) * 0.4); CBM.setVelocity(o, 0, 0) end end)
+all("lift", "Lift them into the air", "Two metres up", function(o) setPosition(o.name, o.x, o.y - 2 * U) end)
+act("stack", "Stack them", "One tower of enemies", function() local x, y = Cheat.middle(); local h = 0; for _, o in ipairs(sorted()) do local r = CBM.radius(o) or 0.2 * U; setPosition(o.name, x, -0.05 * U - h - r); CBM.setVelocity(o, 0, 0); h = h + 2 * r + 0.01 * U end end)
+act("line", "Line them up", "In front of the slingshot", function() for i, o in ipairs(sorted()) do setPosition(o.name, levelStartPosition.x + (1.6 + i * 0.5) * U, -0.4 * U); CBM.setVelocity(o, 0, 0) end end)
+act("mouse", "Bring them here", "To the mouse when you use a key", function() local x, y = Cheat.spot(); for i, o in ipairs(sorted()) do setPosition(o.name, x + ((i - 1) % 4 - 1.5) * 0.4 * U, y - math.floor((i - 1) / 4) * 0.4 * U); CBM.setVelocity(o, 0, 0) end end)
 act("shuffle", "Shuffle them", "Everybody gets a new place", function() local l, at = sorted(), {}; for i, o in ipairs(l) do at[i] = { o.x, o.y } end for i, o in ipairs(l) do local k = table.remove(at, math.random(1, #at)); setPosition(o.name, k[1], k[2]) end end)
 now:head("Change them")
-all("clone", "Double them", "", function(o) spawn(o.definition, o.x + 0.05, o.y - 0.45) end)
+all("clone", "Double them", "", function(o) spawn(o.definition, o.x + 0.05 * U, o.y - 0.45 * U) end)
 all("grow", "Twice the size", "", function(o) CBM.resize(o, 2) end)
 all("shrink", "Half the size", "", function(o) CBM.resize(o, 0.5) end)
-all("random", "Turn them into others", "Everybody becomes somebody else", function(o) CBM.remake(o, CBM.pick({ "LEVELGOAL_PIG_BATTLEDROID", "LEVELGOAL_PIG_TUSKENRAIDER", "LEVELGOAL_PIG_ZAMWESELL", "LEVELGOAL_PIG_GUNRAY", "LEVELGOAL_PIG_SEBULBA_NORMAL" })) end)
-all("ghost", "Copies made of glass", "A glass ball next to each", function(o) spawn("BLOCK_LIGHT_ROUND_4X4_1", o.x + 0.35, o.y - 0.3) end)
+all("random", "Turn them into others", "Everybody becomes somebody else", function(o) CBM.remake(o, CBM.pick(Cheat.PIGS)) end)
+all("ghost", "Copies made of glass", "A glass ball next to each", function(o) spawn(Cheat.BALL, o.x + 0.35 * U, o.y - 0.3 * U) end)
 all("hold", "Hang them up", "They stay in the air", function(o) CBM.hold(o, true) end)
 all("letgo", "Let them go", "", function(o) CBM.hold(o, false) end)
 all("tie", "Tie them to springs", "Each one to the next", function() end)
 CBM.rows.now_e_tie.run = function() local l = sorted(); for i = 2, #l do CBM.tie(l[i - 1], l[i], "spring") end end
 now:head("Attack them")
-all("tnt", "TNT on every head", "", function(o) spawn("BLOCK_TNT_3X3", o.x, o.y - 0.6) end)
+all("tnt", "TNT on every head", "", function(o) spawn(Cheat.TNT, o.x, o.y - 0.6 * U) end)
 all("boom", "Blow them up", "", function(o) CBM.explode(o.x, o.y, 1.4, 1.4) end)
-all("beam", "Laser from above", "", function(o) CBM.beam(o.x, o.y - 5, 0, 1, 5.2, 70, 0.1) end)
-all("rock", "A boulder on every head", "", function(o) spawn("BLOCK_ROCK_ROUND_4X4_1", o.x, o.y - 3, { vy = 4.5, life = 12 }) end)
+all("beam", "Laser from above", "", function(o) CBM.beam(o.x, o.y - 5 * U, 0, 1, 5.2, 70, 0.1) end)
+all("rock", "A boulder on every head", "", function(o) spawn(Cheat.ROCK, o.x, o.y - 3 * U, { vy = 4.5, life = 12 }) end)
 all("ice", "Freeze them", "", function(o) CBM.freezeArea(o.x, o.y, 0.35) end)
-act("zap", "Lightning through all of them", "", function() CBM.lightning(levelStartPosition.x, levelStartPosition.y - 1, 20, 50, 30) end)
+act("zap", "Lightning through all of them", "", function() CBM.lightning(levelStartPosition.x, levelStartPosition.y - 1 * U, 20, 50, 30) end)

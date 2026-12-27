@@ -1,5 +1,5 @@
 -- Cheat menu, part 4: blocks.
-local Cheat, F = Cheat, CBM.features
+local Cheat, CBM, U, F = Cheat, Cheat.CBM, Cheat.U, CBM.features
 local alive, push, spawn, random, num, on = CBM.alive, CBM.push, CBM.spawn, CBM.random, CBM.num, CBM.enabled
 local cos, sin, pi = math.cos, math.sin, math.pi
 local p = Cheat.blocks
@@ -14,7 +14,7 @@ Cheat.blockTools = { gravity = 1, wind = 1, game_speed = 1, force_theme = 1, sco
 p:tools("World", Cheat.blockTools)
 
 ---------------------------------------------------------------- materials
-local function madeOf(m, fn) Cheat.eachBlock(function(o) if blockTable.blocks[o.definition].material == m then fn(o) end end) end
+local function madeOf(m, fn) Cheat.eachBlock(function(o) if Cheat.material(o) == m then fn(o) end end) end
 for _, m in ipairs(CBM.materialNames) do
   local id, name = m[1], m[2]
   local q = stuff:sub(name)
@@ -70,16 +70,16 @@ gone("slow", "Slow motion", "For a blink", function() CBM.slowTime(0.3, 0.5) end
 broken:head("Leaves something behind")
 gone("back", "Comes back", "After four seconds, at the same place", function(b, x, y) CBM.after(4, function() CBM.particles("telepodEffect2", x, y, 4); spawn(b.definition, x, y, { angle = b.angle }) end) end)
 gone("bits", "Falls into pieces", "Three small balls of the same stuff", function(b, x, y)
-  local m = string.match(b.definition, "_(WOOD)_") or string.match(b.definition, "_(LIGHT)_") or "ROCK"
-  if string.find(b.definition, "ROUND_2X2") then return end
-  for i = -1, 1 do spawn("BLOCK_" .. m .. "_ROUND_2X2_1", x + i * 0.12, y, { vx = i * 0.8, vy = -0.8, life = 15 }) end
+  local bit = Cheat.bit(b.definition)
+  if bit == b.definition then return end
+  for i = -1, 1 do spawn(bit, x + i * 0.12 * U, y, { vx = i * 0.8, vy = -0.8, life = 15 }) end
 end)
-gone("glass", "Turns to glass", "The second time it is really gone", function(b, x, y) if not string.find(b.definition, "_LIGHT_") then local d = string.gsub(string.gsub(b.definition, "_WOOD_", "_LIGHT_"), "_ROCK_", "_LIGHT_"); if d ~= b.definition and blockTable.blocks[d] then spawn(d, x, y, { angle = b.angle }) end end end)
-gone("tnt", "TNT", "One in four", function(b, x, y) if math.random() < 0.25 then spawn("BLOCK_TNT_3X3", x, y) end end)
-gone("enemy", "An enemy", "One in five", function(b, x, y) if math.random() < 0.2 then spawn("LEVELGOAL_PIG_TUSKENRAIDER", x, y) end end)
+gone("glass", "Turns to glass", "The second time it is really gone", function(b, x, y) local d = Cheat.other(b.definition, "LIGHT"); if d then spawn(d, x, y, { angle = b.angle }) end end)
+gone("tnt", "TNT", "One in four", function(b, x, y) if math.random() < 0.25 then spawn(Cheat.TNT, x, y) end end)
+gone("enemy", "An enemy", "One in five", function(b, x, y) if math.random() < 0.2 then spawn(Cheat.PIGS[2], x, y) end end)
 gone("bird", "A bird", "One in five, for your next shots", function(b, x, y) if math.random() < 0.2 then local o = currentBirdName and objects.world[currentBirdName] or flyingBird; if o then CBM.addBird(o.definition) end CBM.particles("claimStars", x, y, 8) end end)
 gone("points", "1,000 extra points", "", function(b, x, y) addScore(1000, x, y) end, true)
-gone("coins", "One coin", "Real coins for the shop", function(b, x, y) SettingsWrapper:addAmount("credits", 1); CBM.particles("coinBuff", x, y, 3) end, true)
+if Cheat.starWars then gone("coins", "One coin", "Real coins for the shop", function(b, x, y) SettingsWrapper:addAmount("credits", 1); CBM.particles("coinBuff", x, y, 3) end, true) end
 gone("smoke", "A cloud of smoke", "", function(b, x, y) CBM.particles("smokeBuff", x, y, 10) end)
 
 ---------------------------------------------------------------- behaviours
@@ -87,7 +87,7 @@ Cheat.behaviourPage(minds, "bb", { portal = true })
 
 ---------------------------------------------------------------- turn them into something
 local function same(id, mat, name, about) turn:action("turn_" .. id, name, about, function()
-  Cheat.eachBasic(function(o) local d = string.gsub(o.definition, "_%u+_", "_" .. mat .. "_", 1); if d ~= o.definition and blockTable.blocks[d] then CBM.remake(o, d) end end)
+  Cheat.eachBasic(function(o) local d = Cheat.other(o.definition, mat); if d then CBM.remake(o, d) end end)
 end) end
 turn:head("Same shape, other material")
 same("wood", "WOOD", "Wood", "Every wood, glass and stone block")
@@ -101,11 +101,11 @@ turn:action("turn_mix", "Anything", "Pure chaos", function() Cheat.eachBasic(fun
 ---------------------------------------------------------------- do it now
 local function act(id, name, about, fn) now:action("now_b_" .. id, name, about, fn) end
 local function all(id, name, about, fn) act(id, name, about, function() Cheat.eachBlock(function(o) if o.x then fn(o) end end) end) end
-local function statics(fn) local l = {}; for _, o in pairs(objects.world) do if o.name and o.definition and string.find(o.definition, "STATIC") and (o.density or 0) == 0 then l[#l + 1] = o end end for _, o in ipairs(l) do fn(o) end end
+local function statics(fn) local l = {}; for _, o in pairs(objects.world) do if o.name and Cheat.isPlatform(o) and (o.density or 0) == 0 then l[#l + 1] = o end end for _, o in ipairs(l) do fn(o) end end
 now:head("Health")
 all("break", "Break everything", "", function(o) destroyObject(o.name) end)
 all("half", "Damage everything", "Half of their health is gone", function(o) CBM.hurt(o, (o.strength or 0) * 0.5) end)
-all("repair", "Repair everything", "As good as new", function(o) o.strength = Cheat.full(o); pcall(function() local d = getDamageSprite(o, blockTable.blocks); if d and d.sprite then o.damageSprite, o.sprite = d.sprite, d.sprite; setSprite(o.name, d.sprite) end end) end)
+all("repair", "Repair everything", "As good as new", function(o) o.strength = Cheat.full(o); Cheat.asNew(o) end)
 act("clear", "Remove wood, glass and stone", "", CBM.actions.clear_blocks)
 all("vanish", "Remove everything loose", "Only enemies and platforms stay", Cheat.vanish)
 act("tnt", "Set off all TNT", "Boom", function() Cheat.eachBlock(function(o) if blockTable.blocks[o.definition].explosionForce then destroyObject(o.name) end end) end)
@@ -120,25 +120,25 @@ all("nudge", "A little push", "Dominoes", function(o) push(o, 0.7, -0.1) end)
 all("spin", "Spin them", "", function(o) pcall(setSleeping, o.name, false); pcall(setAngularVelocity, o.name, 20) end)
 all("stop", "Stop them", "", function(o) CBM.setVelocity(o, 0, 0); pcall(setAngularVelocity, o.name, 0) end)
 now:head("Move them")
-all("lift", "Lift everything", "One metre up", function(o) setPosition(o.name, o.x, o.y - 1) end)
+all("lift", "Lift everything", "One metre up", function(o) setPosition(o.name, o.x, o.y - 1 * U) end)
 all("quarter", "Turn each one a quarter", "", function(o) setRotation(o.name, (o.angle or 0) + pi / 2); pcall(setSleeping, o.name, false) end)
 act("flip", "Turn the building over", "The top comes down", function() local lo, hi = 1e9, -1e9; CBM.loose(function(o) lo, hi = math.min(lo, o.y), math.max(hi, o.y) end); CBM.loose(function(o) setPosition(o.name, o.x, lo + hi - o.y); setRotation(o.name, -(o.angle or 0)); pcall(setSleeping, o.name, false) end) end)
 act("mirror", "Mirror the building", "Left becomes right", function() local x = Cheat.middle(); CBM.loose(function(o) setPosition(o.name, 2 * x - o.x, o.y); setRotation(o.name, -(o.angle or 0)); pcall(setSleeping, o.name, false) end) end)
-act("mouse", "Bring them here", "To the mouse when you use a key", function() local x, y = Cheat.spot(); local i = 0; Cheat.eachBasic(function(o) setPosition(o.name, x + (i % 6 - 2.5) * 0.45, y - math.floor(i / 6) * 0.45); CBM.setVelocity(o, 0, 0); i = i + 1 end) end)
+act("mouse", "Bring them here", "To the mouse when you use a key", function() local x, y = Cheat.spot(); local i = 0; Cheat.eachBasic(function(o) setPosition(o.name, x + (i % 6 - 2.5) * 0.45 * U, y - math.floor(i / 6) * 0.45 * U); CBM.setVelocity(o, 0, 0); i = i + 1 end) end)
 all("hold", "Hang everything up", "It stays where it is", function(o) CBM.hold(o, true) end)
 all("letgo", "Let everything go", "", function(o) CBM.hold(o, false); pcall(setSleeping, o.name, false) end)
 now:head("Change them")
 act("grow", "Larger", "Wood, glass and stone, half as large again", function() Cheat.eachBasic(function(o) CBM.resize(o, 1.5) end) end)
 act("shrink", "Smaller", "Wood, glass and stone, two thirds", function() Cheat.eachBasic(function(o) CBM.resize(o, 0.66) end) end)
-act("double", "Double them", "A second one above each", function() Cheat.eachBasic(function(o) spawn(o.definition, o.x, o.y - 0.5, { angle = o.angle }) end) end)
+act("double", "Double them", "A second one above each", function() Cheat.eachBasic(function(o) spawn(o.definition, o.x, o.y - 0.5 * U, { angle = o.angle }) end) end)
 act("glue", "Glue the building together", "Neighbours hold on to each other", function()
   local l = {}; Cheat.eachBlock(function(o) l[#l + 1] = o end)
   local n = 0
-  for i = 1, #l do for k = i + 1, #l do local a, b = l[i], l[k]; if n < 150 and (a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 < 0.4 then CBM.tie(a, b, "glue"); n = n + 1 end end end
+  for i = 1, #l do for k = i + 1, #l do local a, b = l[i], l[k]; if n < 150 and (a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 < 0.4 * U * U then CBM.tie(a, b, "glue"); n = n + 1 end end end
 end)
 act("springs", "Tie the building with springs", "Wobbly", function() local l = {}; Cheat.eachBasic(function(o) l[#l + 1] = o end); for i = 2, math.min(60, #l) do CBM.tie(l[i - 1], l[i], "spring") end end)
 all("cut", "Cut everything loose", "Ropes, hinges and glue are gone", function(o) pcall(removeJointsFromObject, o.name) end)
 now:head("Platforms")
 act("noplatforms", "Take the platforms away", "Everything on them falls", function() statics(function(o) CBM.particles("smokeBuff", o.x, o.y, 4); destroyObject(o.name, true, true) end); CBM.loose(function(o) pcall(setSleeping, o.name, false) end) end)
-act("platup", "Platforms up", "Half a metre", function() statics(function(o) setPosition(o.name, o.x, o.y - 0.5) end); CBM.loose(function(o) setPosition(o.name, o.x, o.y - 0.52); pcall(setSleeping, o.name, false) end) end)
-act("platjump", "Platforms jump", "Everything on them flies up", function() statics(function(o) local y = o.y; CBM.task(0.4, function(dt, t) if objects.world[o.name] then setPosition(o.name, o.x, y - 0.3 * sin(t / 0.4 * pi)) end end, function() if objects.world[o.name] then setPosition(o.name, o.x, y) end end) end); CBM.loose(function(o) push(o, 0, -2) end) end)
+act("platup", "Platforms up", "Half a metre", function() statics(function(o) setPosition(o.name, o.x, o.y - 0.5 * U) end); CBM.loose(function(o) setPosition(o.name, o.x, o.y - 0.52 * U); pcall(setSleeping, o.name, false) end) end)
+act("platjump", "Platforms jump", "Everything on them flies up", function() statics(function(o) local y = o.y; CBM.task(0.4, function(dt, t) if objects.world[o.name] then setPosition(o.name, o.x, y - 0.3 * sin(t / 0.4 * pi) * U) end end, function() if objects.world[o.name] then setPosition(o.name, o.x, y) end end) end); CBM.loose(function(o) push(o, 0, -2) end) end)

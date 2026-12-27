@@ -1,9 +1,9 @@
 -- Cheat menu, part 2: birds.
-local Cheat, F = Cheat, CBM.features
+local Cheat, CBM, U, F = Cheat, Cheat.CBM, Cheat.U, CBM.features
 local alive, push, spawn, random, num, on = CBM.alive, CBM.push, CBM.spawn, CBM.random, CBM.num, CBM.enabled
 local cos, sin, pi, sqrt = math.cos, math.sin, math.pi, math.sqrt
 local p = Cheat.birds
-local each = p:sub("Every bird one by one", "Size, power, weight and more for each of the 44 birds and pigs")
+local each = p:sub("Every bird one by one", "Size, power, weight and more for each of the " .. #CBM.birdList .. (Cheat.starWars and " birds and pigs" or " birds"))
 local fly = p:sub("How birds fly", "Zigzag, loops, follow the mouse, rockets and more")
 local hits = p:sub("When a bird hits something", "Freeze it, turn it into TNT, swap places and more")
 local powers = p:sub("Powers", "34 powers for every bird, as often as you like")
@@ -67,17 +67,17 @@ style("orbit", "Circle an enemy first", "Flies rounds around the nearest enemy, 
   local dx, dy, d = Cheat.dir(e.x, e.y, b.x, b.y)
   if d < 1.5 then b.cbmFly = (b.cbmFly or 0) + dt; if b.cbmFly < 2.2 then CBM.setVelocity(b, -dy * 4 + dx * (1 - d) * 3, dx * 4 + dy * (1 - d) * 3) else CBM.setVelocity(b, -dx * 4.6, -dy * 4.6) end end
 end)
-style("dive", "Dive bomber", "Drops like a stone right above an enemy", function(b, dt) for _, e in ipairs(CBM.enemiesAlive()) do if math.abs(e.x - b.x) < 0.14 and e.y > b.y then CBM.setVelocity(b, 0, 4.7); break end end end)
+style("dive", "Dive bomber", "Drops like a stone right above an enemy", function(b, dt) for _, e in ipairs(CBM.enemiesAlive()) do if math.abs(e.x - b.x) < 0.14 * U and e.y > b.y then CBM.setVelocity(b, 0, 4.7); break end end end)
 style("back", "Comes back", "Turns around and hits from behind", function(b, dt) push(b, -4.6 * dt, 0) end)
-style("rubber", "On a rubber band", "The slingshot pulls it back", function(b, dt) push(b, -(b.x - levelStartPosition.x) * 1.3 * dt, -(b.y - levelStartPosition.y) * 1.3 * dt) end)
+style("rubber", "On a rubber band", "The slingshot pulls it back", function(b, dt) push(b, -(b.x - levelStartPosition.x) / U * 1.3 * dt, -(b.y - levelStartPosition.y) / U * 1.3 * dt) end)
 style("upside", "Falls up", "Gravity turns around after a moment", function(b, dt, t) if t > 0.6 then push(b, 0, -2.3 * CBM.gravity() * dt) end end)
-style("skip", "Skips over the ground", "Bounces along like a stone on water", function(b) local vx, vy = CBM.velocity(b); if b.y > -0.32 and vy > 0.2 then CBM.setVelocity(b, vx, -math.max(2.2, vy * 0.9)) end end)
+style("skip", "Skips over the ground", "Bounces along like a stone on water", function(b) local vx, vy = CBM.velocity(b); if b.y > -0.32 * U and vy > 0.2 then CBM.setVelocity(b, vx, -math.max(2.2, vy * 0.9)) end end)
 style("edges", "Bounces off the screen edges", "Can't leave the picture", function(b)
   local x1, y1, x2, y2 = CBM.screenBox(); local vx, vy = CBM.velocity(b)
-  if (b.x > x2 - 0.2 and vx > 0) or (b.x < x1 + 0.2 and vx < 0) then vx = -vx; CBM.setVelocity(b, vx, vy) end
-  if (b.y > y2 - 0.2 and vy > 0) or (b.y < y1 + 0.2 and vy < 0) then CBM.setVelocity(b, vx, -vy) end
+  if (b.x > x2 - 0.2 * U and vx > 0) or (b.x < x1 + 0.2 * U and vx < 0) then vx = -vx; CBM.setVelocity(b, vx, vy) end
+  if (b.y > y2 - 0.2 * U and vy > 0) or (b.y < y1 + 0.2 * U and vy < 0) then CBM.setVelocity(b, vx, -vy) end
 end)
-style("around", "Around the world", "Leaves on the right and comes back on the left", function(b) local x1, _, x2 = CBM.screenBox(); if b.x > x2 and (b.xVel or 0) > 0 then setPosition(b.name, x1 + 0.1, b.y) end end)
+style("around", "Around the world", "Leaves on the right and comes back on the left", function(b) local x1, _, x2 = CBM.screenBox(); if b.x > x2 and (b.xVel or 0) > 0 then setPosition(b.name, x1 + 0.1 * U, b.y) end end)
 fly:head("Speed")
 style("faster", "Faster and faster", "Gains speed until it hits something", function(b, dt) local vx, vy = CBM.velocity(b); local k = 1 + 1.2 * dt; CBM.setVelocity(b, vx * k, vy * k) end)
 style("rocket", "Rocket engine", "Pushes itself along with smoke behind it", function(b, dt) local vx, vy = CBM.velocity(b); local s = sqrt(vx * vx + vy * vy) + 0.01; push(b, vx / s * 6 * dt, vy / s * 6 * dt - CBM.gravity() * 0.7 * dt); if CBM.every("rocket", 0.04, dt) then CBM.particles("smokeBuff", b.x, b.y, 1) end end)
@@ -87,14 +87,14 @@ style("stopgo", "Stop and go", "Flies in jerks", function(b, dt, t)
   if t % 0.6 < 0.28 and t > 0.2 then b.cbmFly = b.cbmFly or { CBM.velocity(b) }; CBM.setVelocity(b, 0, 0) elseif type(b.cbmFly) == "table" then CBM.setVelocity(b, b.cbmFly[1], b.cbmFly[2]); b.cbmFly = nil end
 end)
 style("blink", "Flies in jumps", "Vanishes and appears a bit further on", function(b, dt)
-  if CBM.every("blinkfly", 0.3, dt) then local vx, vy = CBM.velocity(b); CBM.particles("telepodEffect1", b.x, b.y, 3); setPosition(b.name, b.x + vx * 0.16, b.y + vy * 0.16) end
+  if CBM.every("blinkfly", 0.3, dt) then local vx, vy = CBM.velocity(b); CBM.particles("telepodEffect1", b.x, b.y, 3); setPosition(b.name, b.x + vx * 0.16 * U, b.y + vy * 0.16 * U) end
 end)
 style("wobble", "Drunk", "Nobody knows where it goes", function(b, dt) push(b, random(-34, 34) * dt, random(-34, 34) * dt) end)
 fly:head("Body")
 style("growing", "Grows in the air", "The longer it flies, the larger it gets", function(b, dt) if CBM.every("growfly", 0.1, dt) and (b.cbmSize or 1) < 4 then CBM.resize(b, 1.09) end end)
 style("shrinking", "Shrinks in the air", "Small enough for every gap", function(b, dt) if CBM.every("shrinkfly", 0.1, dt) and (b.cbmSize or 1) > 0.4 then CBM.resize(b, 0.93) end end)
 style("pulse", "Pumps up and down", "Large, small, large, small", function(b, dt, t) if CBM.every("pulse", 0.07, dt) then CBM.resize(b, (1.3 + 0.7 * sin(t * 9)) / (b.cbmSize or 1)) end end)
-style("copies", "Leaves copies behind", "A new bird every moment", function(b, dt) if CBM.every("copies", 0.3, dt) then local vx, vy = CBM.velocity(b); spawn(b.definition, b.x - 0.25, b.y, { vx = vx * 0.6, vy = vy * 0.6, life = 5 }) end end)
+style("copies", "Leaves copies behind", "A new bird every moment", function(b, dt) if CBM.every("copies", 0.3, dt) then local vx, vy = CBM.velocity(b); spawn(b.definition, b.x - 0.25 * U, b.y, { vx = vx * 0.6, vy = vy * 0.6, life = 5 }) end end)
 style("rain", "Splits again and again", "Two more birds every half second", function(b, dt) if CBM.every("splitfly", 0.5, dt) then CBM.fan(b, 2, 0.3, 5) end end)
 fly:toggle("fly_calm", "Everything floats while a bird flies", "Gravity is nearly gone until it hits", { frame = function() local f = Cheat.isFlying() and 0.06 or nil; if f ~= Cheat.calm then Cheat.calm = f; CBM.setGravityFactor(f or 1) end end, off = function() Cheat.calm = nil; CBM.setGravityFactor(1) end })
 fly:head("On the way")
@@ -108,7 +108,7 @@ fly:choice("fly_drop", "Drops while flying", "Things that fall out of the bird",
 fly:slider("fly_drop_every", "Seconds between drops", "For the row above", 0.05, 2, 0.05, 0.3)
 CBM.on("update", function(dt)
   local what, b = F.fly_drop, Cheat.isFlying()
-  if what and what ~= "none" and b and CBM.every("fly_drop", num("fly_drop_every", 0.3), dt) then spawn(what == "copy" and b.definition or what, b.x, b.y + 0.35, { vx = (b.xVel or 0) * 0.5, vy = 0.5, life = 14 }) end
+  if what and what ~= "none" and b and CBM.every("fly_drop", num("fly_drop_every", 0.3), dt) then spawn(what == "copy" and b.definition or what, b.x, b.y + 0.35 * U, { vx = Cheat.vx(b) * 0.5, vy = 0.5, life = 14 }) end
 end)
 
 ---------------------------------------------------------------- when a bird hits something
@@ -124,10 +124,10 @@ local function movable(o) return alive(o) and (o.density or 0) > 0 and not o.con
 hits:head("Blasts")
 hit("shock", "Shock wave", "Throws everything away", function(b, o, x, y, k) CBM.shockwave(x, y, k, 1.8) end)
 hit("nuke", "Nuclear bomb", "Not much will be left", function(b, o, x, y, k) CBM.explode(x, y, 5 * k, 5); CBM.shake(4, 1); CBM.paint(0.8, function(q) CBM.rect(1, 1, 1, 0.9 * (1 - q), 0, 0, screenWidth, screenHeight) end) end)
-hit("chain", "Chain of explosions", "Six blasts in a row", function(b, o, x, y, k) for i = 1, 6 do CBM.after(i * 0.13, function() CBM.explode(x + i * 0.55, y + random(-0.3, 0.3), 0.9 * k, 1.1) end) end end)
-hit("carpet", "Bomb carpet", "Explosions all over the level", function(b, o, x, y, k) for i = 1, 14 do CBM.after(i * 0.08, function() CBM.explode(x + random(-3, 3), y + random(-1.5, 0.5), 0.7 * k, 1) end) end end)
-hit("tnt", "TNT falls out", "Three crates appear", function(b, o, x, y) for i = -1, 1 do spawn("BLOCK_TNT_3X3", x + i * 0.4, y - 0.7) end end)
-hit("meteor", "Meteor strike", "Rocks fall on this spot", function(b, o, x, y, k) for i = 1, 6 do CBM.after(i * 0.1, function() spawn("BLOCK_ROCK_ROUND_4X4_1", x + random(-0.5, 0.5), y - 4, { vy = 4.5, vx = random(-0.5, 0.5), life = 9 }) end) end end)
+hit("chain", "Chain of explosions", "Six blasts in a row", function(b, o, x, y, k) for i = 1, 6 do CBM.after(i * 0.13, function() CBM.explode(x + i * 0.55 * U, y + random(-0.3, 0.3) * U, 0.9 * k, 1.1) end) end end)
+hit("carpet", "Bomb carpet", "Explosions all over the level", function(b, o, x, y, k) for i = 1, 14 do CBM.after(i * 0.08, function() CBM.explode(x + random(-3, 3) * U, y + random(-1.5, 0.5) * U, 0.7 * k, 1) end) end end)
+hit("tnt", "TNT falls out", "Three crates appear", function(b, o, x, y) for i = -1, 1 do spawn(Cheat.TNT, x + i * 0.4 * U, y - 0.7 * U) end end)
+hit("meteor", "Meteor strike", "Rocks fall on this spot", function(b, o, x, y, k) for i = 1, 6 do CBM.after(i * 0.1, function() spawn(Cheat.ROCK, x + random(-0.5, 0.5) * U, y - 4 * U, { vy = 4.5, vx = random(-0.5, 0.5), life = 9 }) end) end end)
 hits:head("Magic")
 hit("freeze", "Freezes everything around", "Turns it to ice", function(b, o, x, y, k) CBM.freezeArea(x, y, 1.3 * k) end)
 hit("zap", "Lightning", "Jumps from enemy to enemy", function(b, o, x, y, k) CBM.lightning(x, y, 5, 45 * k, 6) end)
@@ -143,18 +143,25 @@ hit("pierce", "Goes through everything", "Breaks it and flies on", function(b, o
 hit("erase", "Rubs it out", "What it hits is simply gone", function(b, o) if movable(o) then if o.levelGoal then destroyObject(o.name) else Cheat.vanish(o) end end end)
 hit("up", "Sends it to the sky", "Straight up", function(b, o) if movable(o) then CBM.setVelocity(o, 0, -4.7) end end)
 hit("ice", "Turns it to ice", "The next touch breaks it", function(b, o) if movable(o) then pcall(actions.freezeObject, o.name) end end)
-hit("totnt", "Turns it into TNT", "Careful", function(b, o) if movable(o) and not o.levelGoal then CBM.remake(o, "BLOCK_TNT_3X3") end end)
-hit("toenemy", "Turns it into an enemy", "One more to defeat", function(b, o) if movable(o) and not o.levelGoal then CBM.remake(o, "LEVELGOAL_PIG_BATTLEDROID") end end)
+hit("totnt", "Turns it into TNT", "Careful", function(b, o) if movable(o) and not o.levelGoal then CBM.remake(o, Cheat.TNT) end end)
+hit("toenemy", "Turns it into an enemy", "One more to defeat", function(b, o) if movable(o) and not o.levelGoal then CBM.remake(o, Cheat.PIG) end end)
 hit("tobird", "Turns it into a bird", "A copy of the one that hit it", function(b, o) if movable(o) then local d = b.definition; if o.levelGoal then destroyObject(o.name); spawn(d, o.x, o.y) else CBM.remake(o, d) end end end)
 hit("grow", "Makes it huge", "Three times the size", function(b, o) if movable(o) then CBM.resize(o, 2.5) end end)
 hit("shrink", "Makes it tiny", "A third of the size", function(b, o) if movable(o) then CBM.resize(o, 0.35) end end)
-hit("clone", "Doubles it", "Now there are two", function(b, o) if movable(o) then spawn(o.definition, o.x, o.y - 0.45, { angle = o.angle }) end end)
+hit("clone", "Doubles it", "Now there are two", function(b, o) if movable(o) then spawn(o.definition, o.x, o.y - 0.45 * U, { angle = o.angle }) end end)
 hit("float", "Takes its weight away", "It floats from now on", function(b, o) if movable(o) then CBM.give(o, "floating") end end)
 hit("jumpy", "Makes it a trampoline", "Things bounce off it from now on", function(b, o) if movable(o) and not o.levelGoal then CBM.give(o, "trampoline") end end)
 hit("bomb", "Makes it a time bomb", "Two seconds to go", function(b, o) if movable(o) then local q = o; CBM.after(2, function() if alive(q) then CBM.explode(q.x, q.y, 1.6, 1.6) end end); CBM.paint(2, function(k) if alive(q) and q.x then CBM.ring(q.x, q.y, 0.3 + 0.15 * sin(k * 40), 4, 255, 60, 30, 255) end end) end end)
 hits:head("To the bird")
 hit("stick", "Sticks to it", "Stays glued to the first thing it touches", function(b, o) if alive(b) and alive(o) and (o.density or 0) > 0 then CBM.tie(b, o, "glue") end end)
-hit("split", "Splits up", "Six small copies fly out", function(b, o, x, y) for i = 1, 6 do local a = pi + i / 7 * pi; spawn(b.definition, x + cos(a) * 0.3, y + sin(a) * 0.3, { vx = cos(a) * 3, vy = sin(a) * 3, life = 6 }) end end)
+hit("split", "Splits up", "Six small copies fly out", function(b, o, x, y)
+  if b.cheatPiece then return end -- otherwise the copies would split again and again
+  for i = 1, 6 do
+    local a = pi + i / 7 * pi
+    local c = spawn(b.definition, x + cos(a) * 0.3 * U, y + sin(a) * 0.3 * U, { vx = cos(a) * 3, vy = sin(a) * 3, life = 6 })
+    if c then c.cheatPiece = true end
+  end
+end)
 hit("jump", "Jumps to the next enemy", "Straight from one to the other", function(b, o, x, y) if alive(b) then local e = CBM.nearestEnemy(x, y, alive(o) and { [o.name] = true } or nil); if e then local dx, dy = Cheat.dir(x, y, e.x, e.y); CBM.setVelocity(b, dx * 4.7, dy * 4.7 - 0.5) end end end)
 hit("bounce", "Super bounce", "Leaves twice as fast as it came", function(b, o) if alive(b) then local vx, vy = CBM.velocity(b); local s = sqrt(vx * vx + vy * vy) + 0.01; CBM.setVelocity(b, vx / s * 4.7, vy / s * 4.7 - 0.6) end end)
 hit("home", "Flies back to the slingshot", "Like a boomerang", function(b, o, x, y) if alive(b) then local dx, dy = Cheat.dir(x, y, levelStartPosition.x, levelStartPosition.y); CBM.setVelocity(b, dx * 4.5, dy * 4.5 - 1) end end)
@@ -162,8 +169,8 @@ hit("swap", "Swaps places with an enemy", "The enemy gets the crash", function(b
 hit("again", "You get the bird back", "It goes to the end of the line", function(b) if not b.cbmCopy then CBM.addBird(b.definition) end end)
 hits:head("Rewards")
 hit("points", "5,000 points", "For every hit", function(b, o, x, y, k) addScore(5000 * k, x, y); CBM.particles("coinBuff", x, y, 10) end)
-hit("coins", "10 coins", "Real coins for the shop", function(b, o, x, y, k) SettingsWrapper:addAmount("credits", math.floor(10 * k)); CBM.particles("coinBuff", x, y, 6) end)
-hit("party", "Fireworks", "Just because", function(b, o, x, y) for i = 1, 7 do CBM.after(i * 0.12, function() CBM.particles(CBM.pick({ "claimStars", "coinBuff", "energySparkBuff", "crystalBlueBuff", "levelCompleteStars1" }), x + random(-1, 1), y - random(0.2, 1.6), 12) end) end end)
+if Cheat.starWars then hit("coins", "10 coins", "Real coins for the shop", function(b, o, x, y, k) SettingsWrapper:addAmount("credits", math.floor(10 * k)); CBM.particles("coinBuff", x, y, 6) end) end
+hit("party", "Fireworks", "Just because", function(b, o, x, y) for i = 1, 7 do CBM.after(i * 0.12, function() CBM.particles(CBM.pick({ "claimStars", "coinBuff", "energySparkBuff", "crystalBlueBuff", "levelCompleteStars1" }), x + random(-1, 1) * U, y - random(0.2, 1.6) * U, 12) end) end end)
 
 ---------------------------------------------------------------- powers
 powers:info("Switch on what comes with every ability", function() return "" end)
@@ -223,7 +230,7 @@ sling:slider("also_count", "How many of them", "For the row above", 1, 12, 1, 1)
 CBM.on("launch", function(b)
   local what = F.also_shoot
   if what and what ~= "none" then
-    CBM.after(0.08, function() if alive(b) then local vx, vy = CBM.velocity(b); for i = 1, num("also_count", 1) do spawn(what, b.x, b.y - 0.38 * i, { vx = vx, vy = vy, life = 20 }) end end end)
+    CBM.after(0.08, function() if alive(b) then local vx, vy = CBM.velocity(b); for i = 1, num("also_count", 1) do spawn(what, b.x, b.y - 0.38 * i * U, { vx = vx, vy = vy, life = 20 }) end end end)
   end
 end)
 sling:head("Machine gun")
@@ -241,10 +248,10 @@ CBM.on("update", function(dt)
   while t >= gap do
     t = t - gap
     local own = currentBirdName and objects.world[currentBirdName] or flyingBird
-    local what = F.gun_ammo and F.gun_ammo ~= "own" and F.gun_ammo or own and own.definition or "BLOCK_ROCK_ROUND_2X2_1"
+    local what = F.gun_ammo and F.gun_ammo ~= "own" and F.gun_ammo or own and own.definition or Cheat.PEBBLE
     local dx, dy = Cheat.dir(levelStartPosition.x, levelStartPosition.y, x, y)
     local a = math.atan2(dy, dx) + random(-1, 1) * num("gun_spread", 3) / 180 * pi
-    spawn(what, levelStartPosition.x + cos(a) * 0.5, levelStartPosition.y + sin(a) * 0.5, { vx = cos(a) * num("gun_speed", 4.5), vy = sin(a) * num("gun_speed", 4.5), life = num("gun_life", 5) })
+    spawn(what, levelStartPosition.x + cos(a) * 0.5 * U, levelStartPosition.y + sin(a) * 0.5 * U, { vx = cos(a) * num("gun_speed", 4.5), vy = sin(a) * num("gun_speed", 4.5), life = num("gun_life", 5) })
   end
   Cheat.gun = t
 end)
@@ -254,7 +261,7 @@ CBM.on("update", function(dt)
   local how, b = F.auto_ability, Cheat.isFlying()
   if not how or how == "never" or not b or CBM.menu.open then return end
   local e, d = CBM.nearestEnemy(b.x, b.y)
-  local x, y = b.x + 2, b.y
+  local x, y = b.x + 2 * U, b.y
   if e then x, y = e.x, e.y end
   local go
   if how == "always" then if CBM.every("auto_ability", 0.45, dt) then birdSpecialtyAvailable = true; go = true end

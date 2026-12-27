@@ -1,5 +1,5 @@
 -- Cheat menu, part 10: camera, colours, what is drawn, music and sounds.
-local Cheat, F = Cheat, CBM.features
+local Cheat, CBM, U, F = Cheat, Cheat.CBM, Cheat.U, CBM.features
 local alive, spawn, random, num, on, rect = CBM.alive, CBM.spawn, CBM.random, CBM.num, CBM.enabled, CBM.rect
 local cos, sin, pi = math.cos, math.sin, math.pi
 local p = Cheat.look
@@ -46,7 +46,7 @@ local function camera(dt)
   if free then
     local e = Cheat.eye or { x, y, z }
     Cheat.eye = e
-    local v = num("cam_speed", 1) * 6 * (CBM.realDt or 0.016) * (0.25 / math.max(0.05, e[3])) ^ 0.5
+    local v = num("cam_speed", 1) * 6 * U * (CBM.realDt or 0.016) * ((Cheat.starWars and 0.25 or 0.6) / math.max(0.05, e[3])) ^ 0.5
     if not CBM.menu.open then
       if keyHold.LEFT then e[1] = e[1] - v end if keyHold.RIGHT then e[1] = e[1] + v end if keyHold.UP then e[2] = e[2] - v end if keyHold.DOWN then e[2] = e[2] + v end
       if keyHold.PAGEUP then e[3] = e[3] * 1.02 end if keyHold.PAGEDOWN then e[3] = e[3] / 1.02 end
@@ -65,8 +65,8 @@ local function camera(dt)
     x, y = e[1], e[2]
   end
   z = z * zoom * (1 + (on("cam_breathe") and 0.12 * sin(t * 1.4) or 0)) * (1 + 0.5 * math.sin(math.min(1, Cheat.punch) * pi))
-  x = x + num("cam_right", 0) + (on("cam_sway") and 0.7 * sin(t * 1.1) or 0) + (on("cam_shaky") and 0.05 * (sin(t * 13) + sin(t * 7.3)) or 0)
-  y = y + num("cam_down", 0) + (on("cam_sway") and 0.2 * sin(t * 2.2) or 0) + (on("cam_shaky") and 0.05 * (sin(t * 11) + sin(t * 5.9)) or 0)
+  x = x + (num("cam_right", 0) + (on("cam_sway") and 0.7 * sin(t * 1.1) or 0) + (on("cam_shaky") and 0.05 * (sin(t * 13) + sin(t * 7.3)) or 0)) * U
+  y = y + (num("cam_down", 0) + (on("cam_sway") and 0.2 * sin(t * 2.2) or 0) + (on("cam_shaky") and 0.05 * (sin(t * 11) + sin(t * 5.9)) or 0)) * U
   x, y = physicsToWorldTransform(x, y)
   look(x, y, math.max(0.02, z))
 end
@@ -110,7 +110,7 @@ hide:toggle("hide_scenery", "Hide the scenery", "One plain colour instead")
 hide:toggle("hide_front", "Hide what is in front", "Plants and rocks before the level")
 hide:toggle("hide_sky", "Hide everything but the scenery", "For wallpapers")
 hide:toggle("hide_birds", "Hide the birds", "", { frame = function() for _, b in pairs(birds or {}) do pcall(setVisible, b.name, false) end end, off = function() for _, b in pairs(birds or {}) do pcall(setVisible, b.name, true) end end })
-hide:toggle("hide_platforms", "Hide the platforms", "They are still there", { frame = function() for _, o in pairs(objects.world) do if o.definition and string.find(o.definition, "STATIC") then pcall(setVisible, o.name, false) end end end, off = function() for _, o in pairs(objects.world) do if o.definition and string.find(o.definition, "STATIC") then pcall(setVisible, o.name, true) end end end })
+hide:toggle("hide_platforms", "Hide the platforms", "They are still there", { frame = function() for _, o in pairs(objects.world) do if Cheat.isPlatform(o) then pcall(setVisible, o.name, false) end end end, off = function() for _, o in pairs(objects.world) do if Cheat.isPlatform(o) then pcall(setVisible, o.name, true) end end end })
 hide:slider("sky_red", "Plain colour, red", "For Hide the scenery", 0, 255, 5, 100)
 hide:slider("sky_green", "Plain colour, green", "", 0, 255, 5, 85)
 hide:slider("sky_blue", "Plain colour, blue", "", 0, 255, 5, 135)
@@ -121,14 +121,24 @@ CBM.on("update", function()
   if not CBM.inLevel() then return end
   local bg = not on("hide_scenery")
   if bg ~= (Cheat.bg == nil and true or Cheat.bg) then Cheat.bg = bg; showBG = bg end
-  if not bg then showBG = false; pcall(setBGColor, num("sky_red", 100), num("sky_green", 85), num("sky_blue", 135)) end
+  if not bg and Cheat.starWars then showBG = false; pcall(setBGColor, num("sky_red", 100), num("sky_green", 85), num("sky_blue", 135)) end
   local none = on("hide_hud") or on("hide_all")
-  for _, c in ipairs(menuManager:getRoot().children or {}) do
+  local function page(c)
     if c.name == "gameHud" or c.name == "pauseButton" then
       if none and c.draw ~= Cheat.noHud then c.draw = Cheat.noHud elseif not none and c.draw == Cheat.noHud then c.draw = nil end
     end
   end
+  local root = menuManager:getRoot()
+  page(root)
+  for _, c in ipairs(root.children or {}) do page(c) end
 end)
+-- Star Wars II has a switch for the scenery. In Seasons the plain colour is painted in its place.
+if not Cheat.starWars then
+  CBM.hook("drawBackgroundNative", function(orig, ...)
+    if on("hide_scenery") and CBM.inLevel() then return drawRect(num("sky_red", 100) / 255, num("sky_green", 85) / 255, num("sky_blue", 135) / 255, 1, 0, 0, screenWidth, screenHeight, false) end
+    return orig(...)
+  end)
+end
 function Cheat.noHud() end
 
 ---------------------------------------------------------------- filters
@@ -169,30 +179,34 @@ CBM.on("draw", function() local f = byName[F.filter]; if f and f[3] and CBM.inLe
 local function draws(id, name, about, fn, more) local t = more or {}; t.draw = fn; over:toggle("draw_" .. id, name, about, t) end
 draws("cross", "Crosshair", "At the mouse", function() local x, y, s = cursor.x, cursor.y, H() * 0.02; rect(1, 0.3, 0.2, 1, x - 2 * s, y - 1, s * 1.4, 2); rect(1, 0.3, 0.2, 1, x + s * 0.6, y - 1, s * 1.4, 2); rect(1, 0.3, 0.2, 1, x - 1, y - 2 * s, 2, s * 1.4); rect(1, 0.3, 0.2, 1, x - 1, y + s * 0.6, 2, s * 1.4) end)
 draws("laser", "Laser pointer", "From the slingshot to the mouse", function() local x, y = CBM.cursorWorld(); CBM.line(levelStartPosition.x, levelStartPosition.y, x, y, 7, 255, 40, 40, 90); CBM.line(levelStartPosition.x, levelStartPosition.y, x, y, 3, 255, 90, 90) end)
-draws("arrows", "Arrows over enemies", "So you don't miss one", function() for _, o in ipairs(CBM.enemiesAlive()) do local y = o.y - (o.radius or 0.2) - 0.25 - 0.06 * sin(CBM.state.t * 6); CBM.line(o.x - 0.12, y - 0.14, o.x, y, 9, 255, 122, 26); CBM.line(o.x + 0.12, y - 0.14, o.x, y, 9, 255, 122, 26) end end)
-draws("glow", "Glowing enemies", "Rings of light", function() for _, o in ipairs(CBM.enemiesAlive()) do local r = (o.radius or 0.2) * (1.4 + 0.15 * sin(CBM.state.t * 5 + o.x)); CBM.ring(o.x, o.y, r, 5, 255, 220, 90, 130); CBM.ring(o.x, o.y, r * 1.15, 3, 255, 220, 90, 60) end end)
+draws("arrows", "Arrows over enemies", "So you don't miss one", function() for _, o in ipairs(CBM.enemiesAlive()) do local y = o.y - (CBM.radius(o) or 0.2 * U) - (0.25 + 0.06 * sin(CBM.state.t * 6)) * U; CBM.line(o.x - 0.12 * U, y - 0.14 * U, o.x, y, 9, 255, 122, 26); CBM.line(o.x + 0.12 * U, y - 0.14 * U, o.x, y, 9, 255, 122, 26) end end)
+draws("glow", "Glowing enemies", "Rings of light", function() for _, o in ipairs(CBM.enemiesAlive()) do local r = (CBM.radius(o) or 0.2 * U) / U * (1.4 + 0.15 * sin(CBM.state.t * 5 + o.x)); CBM.ring(o.x, o.y, r, 5, 255, 220, 90, 130); CBM.ring(o.x, o.y, r * 1.15, 3, 255, 220, 90, 60) end end)
 draws("trails", "Everything leaves a trail", "Each thing that moves", function() for _, s in ipairs(Cheat.trails or {}) do CBM.line(s[1], s[2], s[3], s[4], 5, 255, 255, 255, math.max(0, 200 * (1 - (CBM.state.t - s[5]) / 1.2))) end end,
   { frame = function(dt) if not CBM.every("trails", 0.05, dt) then return end local l, t = {}, CBM.state.t; for _, s in ipairs(Cheat.trails or {}) do if t - s[5] < 1.2 and t >= s[5] and #l < 500 then l[#l + 1] = s end end CBM.loose(function(o) if Cheat.speed(o) > 0.5 and #l < 600 then l[#l + 1] = { o.cheatTX or o.x, o.cheatTY or o.y, o.x, o.y, t } end o.cheatTX, o.cheatTY = o.x, o.y end); Cheat.trails = l end, off = function() Cheat.trails = nil end })
 draws("paths", "Paths of all shots", "They stay until the level ends", function() for _, w in ipairs(CBM.state.paths or {}) do for i = 2, #w do CBM.line(w[i - 1][1], w[i - 1][2], w[i][1], w[i][2], 6, w.c[1], w.c[2], w.c[3], 210) end end end,
   { launch = function(b) local s = CBM.state; s.paths = s.paths or {}; s.paths[#s.paths + 1] = { { b.x, b.y }, c = CBM.pick({ { 255, 122, 26 }, { 90, 220, 255 }, { 140, 255, 120 }, { 255, 230, 90 }, { 255, 120, 220 } }) }; if #s.paths > 12 then table.remove(s.paths, 1) end end,
     frame = function(dt) local s = CBM.state.paths; local b = flyingBird; if s and #s > 0 and alive(b) and b.x and CBM.every("paths", 0.05, dt) and #s[#s] < 160 then table.insert(s[#s], { b.x, b.y }) end end })
-draws("pow", "Comic words", "Pow! Bam! Boom!", function() end, { hit = function(b, o, force) if (force or 0) > 12 and CBM.state.t - (Cheat.pow or -1) > 0.15 then Cheat.pow = CBM.state.t; local w, x, y = CBM.pick({ "Pow!", "Bam!", "Boom!", "Crash!", "Zack!", "Ouch!", "Wham!" }), b.x, b.y; CBM.paint(0.9, function(q) CBM.label(w, x, y - 0.3 - q * 0.5, 0.7 + 0.5 * sin(math.min(1, q * 4) * pi / 2)) end) end end })
-draws("range", "Reach of the slingshot", "How far a normal shot gets", function() local v, f = 4.06, CBM.fall(); if f <= 0.05 then return end local r, px, py = v * v / f; for i = 0, 40 do local x = levelStartPosition.x + r * i / 40; local d = x - levelStartPosition.x; local y = levelStartPosition.y - (v * v / (2 * f) - f * d * d / (2 * v * v)); if px then CBM.line(px, py, x, y, 6, 255, 122, 26, 200) end px, py = x, y end end)
-draws("sun", "Rays from your bird", "Holy light", function() local b = flyingBird; if alive(b) and b.x then for i = 0, 11 do local a = i / 12 * 2 * pi + CBM.state.t * 1.5; CBM.line(b.x + cos(a) * 0.25, b.y + sin(a) * 0.25, b.x + cos(a) * 0.7, b.y + sin(a) * 0.7, 6, 255, 240, 150, 110) end end end)
+draws("pow", "Comic words", "Pow! Bam! Boom!", function() end, { hit = function(b, o, force) if (force or 0) > 12 and CBM.state.t - (Cheat.pow or -1) > 0.15 then Cheat.pow = CBM.state.t; local w, x, y = CBM.pick({ "Pow!", "Bam!", "Boom!", "Crash!", "Zack!", "Ouch!", "Wham!" }), b.x, b.y; CBM.paint(0.9, function(q) CBM.label(w, x, y - (0.3 + q * 0.5) * U, 0.7 + 0.5 * sin(math.min(1, q * 4) * pi / 2)) end) end end })
+draws("range", "Reach of the slingshot", "How far a normal shot gets", function() local v, f = Cheat.starWars and 4.06 or 4.62, CBM.fall(); if f <= 0.05 then return end local r, px, py = v * v / f; for i = 0, 40 do local d = r * i / 40; local x = levelStartPosition.x + d * U; local y = levelStartPosition.y - (v * v / (2 * f) - f * d * d / (2 * v * v)) * U; if px then CBM.line(px, py, x, y, 6, 255, 122, 26, 200) end px, py = x, y end end)
+draws("sun", "Rays from your bird", "Holy light", function() local b = flyingBird; if alive(b) and b.x then for i = 0, 11 do local a = i / 12 * 2 * pi + CBM.state.t * 1.5; CBM.line(b.x + cos(a) * 0.25 * U, b.y + sin(a) * 0.25 * U, b.x + cos(a) * 0.7 * U, b.y + sin(a) * 0.7 * U, 6, 255, 240, 150, 110) end end end)
 
 ---------------------------------------------------------------- music and sounds
 sound:tools("Sound")
 local tunes = { { "own", "The level's own" } }
 for _, t in ipairs(CBM.tunes) do tunes[#tunes + 1] = t end
 sound:choice("music", "Music", "", tunes, function(v)
+  if not Cheat.starWars then
+    if CBM.inLevel() then local t = blockTable.themes[objects.theme]; setMusic(v ~= "own" and v or t and t.music) end
+    return
+  end
   if musicToPlayNow then pcall(stopAudio, musicToPlayNow) end
   if Cheat.tune_ then pcall(stopAudio, Cheat.tune_); Cheat.tune_ = nil end
   if v == "own" then if CBM.inLevel() then pcall(handleLevelMusic) end else Cheat.tune_ = v; playAudio(v) end
 end)
-CBM.on("levelStart", function() local v = F.music; if v and v ~= "own" then CBM.after(0.5, function() if musicToPlayNow then pcall(stopAudio, musicToPlayNow) end Cheat.tune_ = v; playAudio(v) end) end end)
+CBM.on("levelStart", function() local v = F.music; if v and v ~= "own" then CBM.after(0.5, function() if not Cheat.starWars then setMusic(v); return end if musicToPlayNow then pcall(stopAudio, musicToPlayNow) end Cheat.tune_ = v; playAudio(v) end) end end)
 sound:action("quiet", "Stop all sounds", "Until the next one", function() for _, g in ipairs(CBM.sounds) do for _, s in ipairs(g.list) do pcall(stopAudio, s[1]) end end end, true)
 local list = { { "none", "None" } }
-for _, s in ipairs({ "tnt_explodes", "medium_explosion_01", "bubble_bounce", "star_1", "star_2", "coin_collect_01", "block_freeze", "carbonite_launch_01", "weapons_battledroid_laser_01", "weapons_jangofett_rocket_01", "weapons_lightsaber_boomerang_01", "ingame_piglazer_1", "ingame_lazerdeflected_2", "mighty_falcon_fly_63",
+for _, s in ipairs(not Cheat.starWars and Cheat.noises or { "tnt_explodes", "medium_explosion_01", "bubble_bounce", "star_1", "star_2", "coin_collect_01", "block_freeze", "carbonite_launch_01", "weapons_battledroid_laser_01", "weapons_jangofett_rocket_01", "weapons_lightsaber_boomerang_01", "ingame_piglazer_1", "ingame_lazerdeflected_2", "mighty_falcon_fly_63",
   "birds_chewbacca_specialactivate_1", "birds_3CPO_specialactivate_2", "birds_R2D2_special_activate_1", "birds_leia_specialactivate_lvl1", "birds_luke_specialactivate_1", "birds_hansolo_specialactivate_01", "birds_obiwan_young_special_lvl1_01", "birds_padawan_special_01", "birds_anakin_special_01", "pigs_darthsidious_special_01", "pigs_droideka_special_01", "pigs_royalguard_special_01" }) do list[#list + 1] = { s, (string.gsub(string.gsub(s, "_", " "), "special ?activate ?", "power ")) } end
 sound:choice("snd_launch", "When you shoot", "", list)
 sound:choice("snd_hit", "When a bird hits", "", list)

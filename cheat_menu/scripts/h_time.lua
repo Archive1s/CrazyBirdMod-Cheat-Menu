@@ -1,5 +1,5 @@
 -- Cheat menu, part 8: time.
-local Cheat, F = Cheat, CBM.features
+local Cheat, CBM, U, F = Cheat, Cheat.CBM, Cheat.U, CBM.features
 local alive, num, on, setScale_ = CBM.alive, CBM.num, CBM.enabled, CBM.setTimeScale
 local p = Cheat.time
 local function scale(id, v) if CBM.timeScales[id] ~= v then setScale_(id, v) end end
